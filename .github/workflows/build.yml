@@ -10,7 +10,7 @@ jobs:
       - name: Unzip project
         run: |
           mkdir proj
-          unzip -q faxycat.zip -d proj
+          unzip -q "$(ls *.zip | head -n 1)" -d proj
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
