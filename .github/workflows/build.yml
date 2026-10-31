@@ -12,20 +12,17 @@ jobs:
           mkdir proj
           unzip -q "$(ls *.zip | head -n 1)" -d proj
       - name: Download Bengali fonts
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p proj/app/src/main/assets/fonts
           cd proj/app/src/main/assets/fonts
-          B=https://raw.githubusercontent.com/google/fonts/main/ofl
-          get() { curl -fsSL "$B/$1" -o "$2" || echo "skip $2"; }
-          get "hindsiliguri/HindSiliguri-Regular.ttf" HindSiliguri.ttf
-          get "notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" NotoSansBengali.ttf
-          get "notoserifbengali/NotoSerifBengali%5Bwdth%2Cwght%5D.ttf" NotoSerifBengali.ttf
-          get "anekbangla/AnekBangla%5Bwdth%2Cwght%5D.ttf" AnekBangla.ttf
-          get "balooda2/BalooDa2%5Bwght%5D.ttf" BalooDa2.ttf
-          get "galada/Galada-Regular.ttf" Galada.ttf
-          get "atma/Atma-Regular.ttf" Atma.ttf
-          get "mina/Mina-Regular.ttf" Mina.ttf
-          get "tirobangla/TiroBangla-Regular.ttf" TiroBangla.ttf
+          for fam in hindsiliguri atma mina galada tirobangla balooda2 anekbangla notosansbengali notoserifbengali liadornoirrit; do
+            gh api "repos/google/fonts/contents/ofl/$fam" --jq '.[] | select(.name | endswith(".ttf")) | .download_url' 2>/dev/null | while read -r url; do
+              fname=$(basename "$url" | sed 's/%5B.*%5D//')
+              curl -fsSL "$url" -o "$fname" || echo "skip $fname"
+            done || true
+          done
           find . -type f -size -10k -delete
           ls -la
       - uses: actions/setup-java@v4
