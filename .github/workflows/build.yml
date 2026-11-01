@@ -14,11 +14,28 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Extract Updated Source
+      - name: Extract Source
         run: |
           mkdir extracted
-          unzip -q Faxycat-updated-source.zip -d extracted
-          ls -la extracted/faxycat_work
+          unzip -q "$(ls *.zip | head -n 1)" -d extracted
+          PROJ="$(dirname "$(find extracted -name settings.gradle.kts | head -n 1)")"
+          echo "PROJ=$PROJ" >> "$GITHUB_ENV"
+          echo "Project folder: $PROJ"
+
+      - name: Download Bengali fonts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$PROJ/app/src/main/assets/fonts"
+          cd "$PROJ/app/src/main/assets/fonts"
+          for fam in hindsiliguri atma mina galada tirobangla balooda2 anekbangla notosansbengali notoserifbengali liadornoirrit; do
+            gh api "repos/google/fonts/contents/ofl/$fam" --jq '.[] | select(.name | endswith(".ttf")) | .download_url' 2>/dev/null | while read -r url; do
+              fname=$(basename "$url" | sed 's/%5B.*%5D//')
+              curl -fsSL "$url" -o "$fname" || echo "skip $fname"
+            done || true
+          done
+          find . -type f -size -10k -delete
+          ls -la
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -26,27 +43,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          accept-android-sdk-licenses: true
-
-      - name: Install Android SDK
-        run: |
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
       - name: Build APK
-        run: gradle assembleDebug --stacktrace
-        working-directory: extracted/faxycat_work
+        run: |
+          cd "$PROJ"
+          gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Faxycat-APK
-          path: extracted/faxycat_work/app/build/outputs/apk/debug/app-debug.apk
+          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
